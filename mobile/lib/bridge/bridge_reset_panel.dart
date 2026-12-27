@@ -204,6 +204,16 @@ class _BridgeResetPanelState extends State<BridgeResetPanel> {
     }
   }
 
+  void _cancelCountdown() {
+    if (_resetPhase != _ResetPhase.countdown) return;
+    _countdownTimer?.cancel();
+    setState(() {
+      _resetPhase = _ResetPhase.idle;
+      _activeKind = null;
+      _secondsLeft = 0;
+    });
+  }
+
   String _kindLabel(ResetKind kind) => switch (kind) {
     ResetKind.full => 'リセット',
     ResetKind.yaw => 'Yawリセット',
@@ -295,41 +305,65 @@ class _BridgeResetPanelState extends State<BridgeResetPanel> {
             ],
           ),
           const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: settings == null || busy
-                      ? null
-                      : () => _startCountdown(ResetKind.full),
-                  icon: const Icon(Icons.restart_alt_rounded),
-                  label: Text(_buttonLabel(ResetKind.full)),
-                  style: _resetButtonStyle,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: FilledButton.tonalIcon(
-                  onPressed: settings == null || busy
-                      ? null
-                      : () => _startCountdown(ResetKind.yaw),
-                  icon: const Icon(Icons.restart_alt_rounded),
-                  label: Text(_buttonLabel(ResetKind.yaw)),
-                  style: _resetButtonStyle,
-                ),
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final fullReset = FilledButton.icon(
+                onPressed: settings == null || busy
+                    ? null
+                    : () => _startCountdown(ResetKind.full),
+                icon: const Icon(Icons.restart_alt_rounded),
+                label: Text(_buttonLabel(ResetKind.full)),
+                style: _resetButtonStyle,
+              );
+              final yawReset = FilledButton.tonalIcon(
+                onPressed: settings == null || busy
+                    ? null
+                    : () => _startCountdown(ResetKind.yaw),
+                icon: const Icon(Icons.restart_alt_rounded),
+                label: Text(_buttonLabel(ResetKind.yaw)),
+                style: _resetButtonStyle,
+              );
+              // 大きな文字や狭い画面でもボタン名を省略しない。
+              if (constraints.maxWidth < 360 ||
+                  MediaQuery.textScalerOf(context).scale(16) > 20) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [fullReset, const SizedBox(height: 10), yawReset],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: fullReset),
+                  const SizedBox(width: 10),
+                  Expanded(child: yawReset),
+                ],
+              );
+            },
           ),
+          if (_resetPhase == _ResetPhase.countdown) ...[
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: _cancelCountdown,
+              icon: const Icon(Icons.close_rounded),
+              label: const Text('カウントダウンをキャンセル'),
+              style: TextButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+            ),
+          ],
           if (_resultMessage case final message?) ...[
             const SizedBox(height: 10),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: _resetPhase == _ResetPhase.finished
-                    ? AppColors.turtleGreenDark
-                    : const Color(0xFFB3261E),
-                fontWeight: FontWeight.w700,
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                message,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: _resetPhase == _ResetPhase.finished
+                      ? AppColors.turtleGreenDark
+                      : const Color(0xFFB3261E),
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ],
@@ -390,6 +424,7 @@ class _HostDialog extends StatefulWidget {
 }
 
 class _HostDialogState extends State<_HostDialog> {
+  String? _hostError;
   late final TextEditingController _controller = TextEditingController(
     text: widget.initialHost,
   );
@@ -402,7 +437,10 @@ class _HostDialogState extends State<_HostDialog> {
 
   void _submit() {
     final host = _controller.text.trim();
-    if (host.isEmpty) return;
+    if (host.isEmpty) {
+      setState(() => _hostError = 'IPアドレスを入力してください');
+      return;
+    }
     Navigator.of(context).pop(host);
   }
 
@@ -413,11 +451,19 @@ class _HostDialogState extends State<_HostDialog> {
       content: TextField(
         controller: _controller,
         autofocus: true,
+        autocorrect: false,
+        enableSuggestions: false,
+        textInputAction: TextInputAction.done,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
+          labelText: 'IPアドレス',
           hintText: '192.168.0.10',
           helperText: 'Bridge起動時にPCへ表示されるアドレス',
+          errorText: _hostError,
         ),
+        onChanged: (_) {
+          if (_hostError != null) setState(() => _hostError = null);
+        },
         onSubmitted: (_) => _submit(),
       ),
       actions: [

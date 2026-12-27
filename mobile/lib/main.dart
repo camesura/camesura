@@ -118,6 +118,7 @@ class _CalibrationPageState extends State<CalibrationPage> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      showDragHandle: true,
       builder: (_) => _SensitivitySettingsSheet(
         sensitivity: _sensitivity,
         onChanged: (updated) {
@@ -220,7 +221,7 @@ class _SensitivitySettingsSheetState extends State<_SensitivitySettingsSheet> {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -290,6 +291,8 @@ class _SensitivitySlider extends StatelessWidget {
           onChanged: onChanged,
           onChangeEnd: onChangeEnd,
           activeColor: AppColors.turtleGreen,
+          semanticFormatterCallback: (value) =>
+              '$label、厳しさ${(value * 100).round()}パーセント',
         ),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
